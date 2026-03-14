@@ -37,7 +37,7 @@ Before running any AWS command, ask these questions in order and wait for answer
 
 1. **AWS Account**
   - Prompt: `What is the AWS account number?`
-  - Default: `519677643490`
+  - Default: `<AWS_ACCOUNT_ID>`
   - Prompt follow-up: `Press Enter to use default, or provide a different account.`
 
 2. **Region**
@@ -129,12 +129,12 @@ Keypair safety rule:
 
 ## Known environment context
 
-For account `519677643490` in region `us-east-1`, these VPC endpoints already exist:
-- `vpce-0a4074034653a5594` in `data-migration-vpc-1`
-- `vpce-001a2cd13961e65ae` in `data-migration-vpc-2`
-- `vpce-00694208d191a9eac` in `data-migration-vpc-3`
+For account `<AWS_ACCOUNT_ID>` in region `us-east-1`, these VPC endpoints already exist:
+- `<VPCE_ID>` in `data-migration-<VPC_ID>`
+- `<VPCE_ID>` in `data-migration-<VPC_ID>`
+- `<VPCE_ID>` in `data-migration-<VPC_ID>`
 
-Recent validation found these three endpoints active in VPC `vpc-03316df96ac23585f` (`us-east-1`).
+Recent validation found these three endpoints active in VPC `<VPC_ID>` (`us-east-1`).
 Always verify current mapping by ID (endpoint/VPC IDs) before acting; names/tags may change.
 
 When user targets this account/region and one of these VPCs, prefer reusing existing endpoints.
@@ -196,7 +196,7 @@ aws sts get-caller-identity
 Confirm account and region match user input.
 
 If user did not provide account/region, apply defaults:
-- `account_id=519677643490`
+- `account_id=<AWS_ACCOUNT_ID>`
 - `region=us-east-1`
 
 Always echo final resolved values back to user before proceeding.
@@ -257,7 +257,7 @@ Then list private subnet candidates in selected VPC:
 ```bash
 aws ec2 describe-subnets \
   --region <region> \
-  --filters "Name=vpc-id,Values=<vpc_id>" \
+  --filters "Name=<VPC_ID>,Values=<vpc_id>" \
   --query "Subnets[].{SubnetId:SubnetId,Az:AvailabilityZone,Cidr:CidrBlock,MapPublicIpOnLaunch:MapPublicIpOnLaunch,Name:Tags[?Key=='Name']|[0].Value}" \
   --output json
 ```
@@ -273,7 +273,7 @@ Private-subnet route validation example:
 ```bash
 aws ec2 describe-route-tables \
   --region <region> \
-  --filters "Name=association.subnet-id,Values=<subnet_id>" \
+  --filters "Name=association.<SUBNET_ID>,Values=<subnet_id>" \
   --query "RouteTables[].Routes[?DestinationCidrBlock=='0.0.0.0/0'].GatewayId" \
   --output text
 ```
@@ -293,23 +293,23 @@ Example commands:
 aws ec2 create-vpc --region <region> --cidr-block 10.50.0.0/16
 
 # Enable DNS settings
-aws ec2 modify-vpc-attribute --region <region> --vpc-id <new_vpc_id> --enable-dns-support '{"Value":true}'
-aws ec2 modify-vpc-attribute --region <region> --vpc-id <new_vpc_id> --enable-dns-hostnames '{"Value":true}'
+aws ec2 modify-<VPC_ID> --region <region> --<VPC_ID> <new_vpc_id> --enable-dns-support '{"Value":true}'
+aws ec2 modify-<VPC_ID> --region <region> --<VPC_ID> <new_vpc_id> --enable-dns-hostnames '{"Value":true}'
 
 # Create private subnets (example AZs)
-aws ec2 create-subnet --region <region> --vpc-id <new_vpc_id> --cidr-block 10.50.1.0/24 --availability-zone <region>a
-aws ec2 create-subnet --region <region> --vpc-id <new_vpc_id> --cidr-block 10.50.2.0/24 --availability-zone <region>b
+aws ec2 create-subnet --region <region> --<VPC_ID> <new_vpc_id> --cidr-block 10.50.1.0/24 --availability-zone <region>a
+aws ec2 create-subnet --region <region> --<VPC_ID> <new_vpc_id> --cidr-block 10.50.2.0/24 --availability-zone <region>b
 
 # Ensure no auto public IP assignment
-aws ec2 modify-subnet-attribute --region <region> --subnet-id <subnet_a_id> --map-public-ip-on-launch '{"Value":false}'
-aws ec2 modify-subnet-attribute --region <region> --subnet-id <subnet_b_id> --map-public-ip-on-launch '{"Value":false}'
+aws ec2 modify-<SUBNET_ID> --region <region> --<SUBNET_ID> <subnet_a_id> --map-public-ip-on-launch '{"Value":false}'
+aws ec2 modify-<SUBNET_ID> --region <region> --<SUBNET_ID> <subnet_b_id> --map-public-ip-on-launch '{"Value":false}'
 ```
 
 ### Step 3: Check SSM VPC endpoints
 ```bash
-aws ec2 describe-vpc-endpoints \
+aws ec2 describe-<VPC_ID> \
   --region <region> \
-  --filters "Name=vpc-id,Values=<vpc_id>" "Name=service-name,Values=com.amazonaws.<region>.ssm,com.amazonaws.<region>.ssmmessages,com.amazonaws.<region>.ec2messages" \
+  --filters "Name=<VPC_ID>,Values=<vpc_id>" "Name=service-name,Values=com.amazonaws.<region>.ssm,com.amazonaws.<region>.ssmmessages,com.amazonaws.<region>.ec2messages" \
   --query "VpcEndpoints[].{Id:VpcEndpointId,Service:ServiceName,State:State}"
 ```
 
@@ -320,12 +320,12 @@ If endpoints are missing:
 
 Example create command (repeat for each service):
 ```bash
-aws ec2 create-vpc-endpoint \
+aws ec2 create-<VPC_ID> \
   --region <region> \
-  --vpc-id <vpc_id> \
-  --vpc-endpoint-type Interface \
+  --<VPC_ID> <vpc_id> \
+  --<VPC_ID>-type Interface \
   --service-name com.amazonaws.<region>.ssm \
-  --subnet-ids <subnet_id> \
+  --<SUBNET_ID> <subnet_id> \
   --security-group-ids <endpoint_sg_id> \
   --private-dns-enabled
 ```
@@ -361,7 +361,7 @@ aws ec2 run-instances \
   --image-id <ami_id> \
   --instance-type <instance_type> \
   --iam-instance-profile Name=<iam_instance_profile_name> \
-  --subnet-id <subnet_id> \
+  --<SUBNET_ID> <subnet_id> \
   --security-group-ids <instance_sg_id> \
   --key-name <key_pair_name> \
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=<instance_name>},{Key=Owner,Value=<owner>},{Key=Purpose,Value=DevTest-SSM},{Key=CreatedBy,Value=ClaudeSkill}]" \
@@ -375,7 +375,7 @@ aws ec2 run-instances \
   --image-id <windows_ami_id> \
   --instance-type <instance_type> \
   --iam-instance-profile Name=<iam_instance_profile_name> \
-  --subnet-id <subnet_id> \
+  --<SUBNET_ID> <subnet_id> \
   --security-group-ids <instance_sg_id> \
   --key-name <key_pair_name> \
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=<instance_name>},{Key=Owner,Value=<owner>},{Key=Purpose,Value=DevTest-SSM},{Key=CreatedBy,Value=ClaudeSkill}]" \
@@ -546,7 +546,7 @@ aws ec2 terminate-instances --region <region> --instance-ids <instance_id>
 
 Delete command:
 ```bash
-aws ec2 delete-vpc-endpoints --region <region> --vpc-endpoint-ids <vpce_id_1> <vpce_id_2> <vpce_id_3>
+aws ec2 delete-<VPC_ID> --region <region> --<VPC_ID>-ids <vpce_id_1> <vpce_id_2> <vpce_id_3>
 ```
 
 ## Agent response template
@@ -568,11 +568,11 @@ For Windows + `needs_rdp=yes`, include this additional block:
 
 ## Test-validated example (us-east-1)
 
-Recent successful run validated this pattern in account `519677643490`:
-- VPC: `vpc-03316df96ac23585f`
-- Subnet used: `subnet-034fd2ecbb4253163`
-- SG (no inbound): `sg-038283085c6c69759`
-- Test instance: `i-0116d27a5b4b2250e`
+Recent successful run validated this pattern in account `<AWS_ACCOUNT_ID>`:
+- VPC: `<VPC_ID>`
+- Subnet used: `<SUBNET_ID>`
+- SG (no inbound): `<SECURITY_GROUP_ID>`
+- Test instance: `<INSTANCE_ID>`
 - SSM status: `Online`
 
 Connect command format:
@@ -591,7 +591,7 @@ aws ssm start-session --region us-east-1 --target <instance_id>
 
 ## Quick decision matrix
 
-- **Same account/region as known setup (`519677643490`, `us-east-1`)**:
+- **Same account/region as known setup (`<AWS_ACCOUNT_ID>`, `us-east-1`)**:
   - Reuse listed endpoints when VPC matches.
 - **Different account/region or missing endpoints**:
   - Inform user endpoints are required.
